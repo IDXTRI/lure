@@ -93,6 +93,19 @@ public class WholeThing : IDisposable
         Assert.True(j.Lines().Count > read);
     }
 
+    /// <summary>The honest limit: whoever knows exactly which file to read, and reads only that one, meets no fake.</summary>
+    [Fact]
+    public void A_thief_that_takes_one_exact_real_file_is_not_noticed()
+    {
+        Place();
+        using var watch = new Watch(_nest!, Ours);
+        var thief = Start(Path.Combine(Bin, "lure-practice.exe"), "one", "--file", "AppData/Local/Google/Chrome/User Data/Default/Login Data", "--home", Number.ToString());
+        Assert.True(thief.WaitForExit(30_000), "the thief did not finish");
+        Thread.Sleep(500);
+        Assert.Equal(0, thief.ExitCode);
+        Assert.DoesNotContain(watch.Visitors, v => v.Who.Pid == thief.Id);
+    }
+
     [Fact]
     public void By_default_it_only_tells()
     {
