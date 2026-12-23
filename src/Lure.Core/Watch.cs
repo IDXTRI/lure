@@ -1,0 +1,194 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace Lure;
+
+public enum State { Running, Paused, LetGo }
+
+/// <summary>What LURE knows about one program that opened its files.</summary>
+public sealed class Visitor(int id, Who who, Who reader)
+{
+    public int Id => id;
+    public Who Who => who;
+    /// <summary>The tool that did the reading, when that is not the responsible program itself.</summary>
+    public Who Reader => reader;
+    public DateTime At { get; } = DateTime.Now;
+    public Verdict Verdict { get; internal set; } = new(Level.None, false, "");
+    public State State { get; internal set; }
+    public string? NotPaused { get; internal set; }
+    public string? StartedBy { get; internal set; }
+    internal readonly HashSet<string> Secrets = new(StringComparer.OrdinalIgnoreCase), Ordinary = new(StringComparer.OrdinalIgnoreCase), Titles = [];
+    internal readonly HashSet<After> Hoped = [];
+    internal Paused? Hold;
+    /// <summary>For measuring: Stopwatch times of the first fake secret, the first alarm and the pause.</summary>
+    public long FirstSecret { get; internal set; }
+    public long ToldAt { get; internal set; }
+    public long PausedAt { get; internal set; }
+    public int SecretsAtPause { get; internal set; }
+}
+
+public sealed record Card(int Id, DateTime At, Level Level, State State, string Program, string? Place, string? ReadWith, string? StartedBy, string Why, string? NotPaused, string[] Titles, After[] Hoped, int Files);
+
+/// <summary>Listens at the fake files. For each visit: who is it, what has it opened so far, what does that mean, and pause it if that is allowed.</summary>
+public sealed unsafe class Watch : IDisposable
+{
+    sealed class Bell(Watch owner, Nest.Placed folder, string full)
+    {
+        public Watch Owner => owner; public Nest.Placed Folder => folder;
+        public readonly Dictionary<string, Nest.Item> Files = folder.Files.ToDictionary(f => Path.Combine(full, f.Name)[2..], StringComparer.OrdinalIgnoreCase);
+        public GCHandle Self; public long Key, Rang;
+    }
+
+    readonly List<Bell> _bells = [];
+    readonly Brake _brake;
+    readonly HashSet<(int, long)> _mine = Who.SelfAndAbove();
+    readonly Dictionary<(int, long), Visitor> _visitors = [];
+    readonly HashSet<(int, long)> _fine = [];
+    readonly Lock _gate = new();
+    readonly TimeSpan _patience;
+    int _next;
+    /// <summary>Raised when a program gets a new or a more serious verdict.</summary>
+    public event Action<Visitor>? Noticed;
+    public int Openings;
+    public Nest Nest { get; }
+
+    /// <param name="patience">How long to wait before pausing, to see whether the program also opens ordinary files.</param>
+    public Watch(Nest nest, Brake brake, TimeSpan patience = default)
+    {
+        Nest = nest; _brake = brake; _patience = patience;
+        Native.Signed(Environment.ProcessPath!);
+        foreach (var f in nest.Folders)
+        {
+            var b = new Bell(this, f, nest.Full(f));
+            b.Self = GCHandle.Alloc(b);
+            _bells.Add(b);
+            b.Key = Cloud.Connect(nest.Full(f), &Opened, GCHandle.ToIntPtr(b.Self));
+        }
+        Ring(times: 3);
+        lock (_gate) _next = 0;
+    }
+
+    /// <summary>The argument that makes any LURE program act as the bell ringer: "ring COUNT FILE...".</summary>
+    public const string RingWord = "ring-the-bells";
+    /// <summary>Call this first in Main. A small copy of this program opens LURE's own fake files a few times and ends.</summary>
+    public static bool RangBells(string[] args)
+    {
+        if (args is not [RingWord, var count, .. var files]) return false;
+        for (int i = int.Parse(count); i > 0; i--)
+            foreach (var f in files)
+                try { using var h = File.OpenHandle(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        return true;
+    }
+
+    /// <summary>
+    /// Lets a small copy of LURE open the fake files, and counts which folders Windows reports. (Windows does not report LURE's own openings.)
+    /// This shows that every folder is really being listened to. The copy is also paused and let go like a real thief, when pausing is on.
+    /// That gets the whole path ready: without it the first visitor, the only one that matters, took ten times longer to stop.
+    /// </summary>
+    public int Ring(int times = 1)
+    {
+        long before = Stopwatch.GetTimestamp();
+        var info = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true };
+        if (Path.GetFileNameWithoutExtension(Environment.ProcessPath)!.Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return 0; // no copy to start
+        foreach (var a in new[] { RingWord, times.ToString() }.Concat(_bells.Select(b => Path.Combine(Nest.Full(b.Folder), (b.Folder.Files.FirstOrDefault(f => f.Hoped != After.Nothing) ?? b.Folder.Files[0]).Name)))) info.ArgumentList.Add(a);
+        lock (_ringer)
+        {
+            using var p = Process.Start(info)!;
+            Volatile.Write(ref _ringer.Value, p.Id);
+            p.WaitForExit(5000);
+            Thread.Sleep(50); // the last reports arrive just after the copy has ended
+            Volatile.Write(ref _ringer.Value, 0);
+        }
+        return Listening = _bells.Count(b => Volatile.Read(ref b.Rang) >= before);
+    }
+    readonly StrongBox<int> _ringer = new();
+
+    /// <summary>How many folders answered at the last check, out of <see cref="Folders"/>.</summary>
+    public int Listening { get; private set; }
+    public int Folders => _bells.Count;
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    static void Opened(Cloud.CallInfo* call, void* _) => Handle(call);
+
+    static void Handle(Cloud.CallInfo* call)
+    {
+        long now = Stopwatch.GetTimestamp();
+        try
+        {
+            int pid = call->Process == null ? 0 : (int)call->Process->Pid;
+            if (pid == 0 || pid == Environment.ProcessId || GCHandle.FromIntPtr(call->Context).Target is not Bell bell) return;
+            string path = new(call->Path);
+            bool own = pid == Volatile.Read(ref bell.Owner._ringer.Value);
+            if (bell.Files.TryGetValue(path, out var file)) bell.Owner.Visit(bell.Folder, file, pid, call->Process->Image == null ? null : new string(call->Process->Image), now, rehearsal: own);
+            if (own) Volatile.Write(ref bell.Rang, now);
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException) { Trace.WriteLine(e); } // must not cross into Windows
+    }
+
+    void Visit(Nest.Placed folder, Nest.Item file, int pid, string? image, long now, bool rehearsal = false)
+    {
+        if (!rehearsal) Interlocked.Increment(ref Openings);
+        var reader = Who.Look(pid, image);
+        var who = reader.Responsible(_mine);
+        Visitor v; Verdict verdict; bool news;
+        lock (_gate)
+        {
+            if (!_visitors.TryGetValue(who.Key, out v!)) _visitors[who.Key] = v = new Visitor(++_next, who, reader);
+            string id = folder.Folder + "|" + file.Name;
+            if (file.Hoped != After.Nothing) { if (v.Secrets.Add(id) && v.FirstSecret == 0) v.FirstSecret = now; v.Hoped.Add(file.Hoped); v.Titles.Add(folder.Title); }
+            else if (folder.Ordinary) v.Ordinary.Add(id);
+            if (v.State != State.Running || _fine.Contains(who.Key)) return;
+        }
+        if (_patience > TimeSpan.Zero && v.Secrets.Count > 0 && v.Ordinary.Count < Judge.GoingThroughEverything && v.ToldAt == 0) Thread.Sleep(_patience);
+        lock (_gate)
+        {
+            if (v.State != State.Running) return;
+            verdict = Judge.Decide(new(who.Kind, who.AdminOnly, who.IsScriptEngine || reader.IsScriptEngine, v.Secrets.Count, v.Ordinary.Count, () => who.AdminOnly || who.Path != null && Native.Signed(who.Path)));
+            news = verdict.Level > v.Verdict.Level || verdict.Level != Level.None && v.Verdict.Level == Level.None;
+            // Once alarmed, stay alarmed: reading ordinary files afterwards does not make up for it.
+            if (verdict.Level >= v.Verdict.Level) v.Verdict = verdict;
+            if (verdict.Level == Level.Alarm && v.ToldAt == 0) v.ToldAt = Stopwatch.GetTimestamp();
+            if (verdict is { Level: Level.Alarm, MayPause: true }) TryPause(v);
+        }
+        if (rehearsal) lock (_gate) { v.Hold?.Resume(); v.Hold?.Dispose(); _visitors.Remove(who.Key); return; }
+        if (news) { v.StartedBy ??= who.Parent()?.Name; Noticed?.Invoke(v); }
+    }
+
+    void TryPause(Visitor v)
+    {
+        var (hold, problem) = _brake.Pause(v.Who, () => { v.PausedAt = Stopwatch.GetTimestamp(); v.SecretsAtPause = v.Secrets.Count; });
+        v.NotPaused = problem;
+        if (hold is null) return;
+        v.Hold = hold; v.State = State.Paused;
+    }
+
+    public IReadOnlyList<Visitor> Visitors { get { lock (_gate) return [.. _visitors.Values.Where(v => v.Verdict.Level != Level.None)]; } }
+
+    public List<Card> Cards()
+    {
+        lock (_gate) return [.. _visitors.Values.Where(v => v.Verdict.Level != Level.None).OrderByDescending(v => v.Id).Take(50).Select(v => new Card(v.Id, v.At, v.Verdict.Level, v.State, v.Who.Name, v.Who.Path is null ? null : Path.GetDirectoryName(v.Who.Path),
+            v.Reader.Key == v.Who.Key || v.Reader.Name == v.Who.Name ? null : v.Reader.Name, v.StartedBy, v.Verdict.Why, v.NotPaused, [.. v.Titles], [.. v.Hoped.Order()], v.Secrets.Count))];
+    }
+
+    /// <summary>The user says this program is fine: let it go on and stop talking about it.</summary>
+    public bool LetGo(int id)
+    {
+        lock (_gate)
+        {
+            if (_visitors.Values.FirstOrDefault(v => v.Id == id) is not { } v) return false;
+            v.Hold?.Resume(); v.State = State.LetGo; _fine.Add(v.Who.Key);
+            return true;
+        }
+    }
+
+    /// <summary>Lets every paused program go on. Also runs when LURE closes, so nothing stays frozen behind the user's back.</summary>
+    public void LetAllGo() { lock (_gate) foreach (var v in _visitors.Values) if (v.State == State.Paused) { v.Hold!.Resume(); v.State = State.LetGo; } }
+
+    public void Dispose()
+    {
+        foreach (var b in _bells) { if (b.Key != 0) Cloud.Disconnect(b.Key); if (b.Self.IsAllocated) b.Self.Free(); }
+        LetAllGo();
+    }
+}

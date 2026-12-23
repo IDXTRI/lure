@@ -1,0 +1,21 @@
+[
+  { "name": "straight", "about": "Goes down a list of browsers, chat apps, wallets and keys, one file at a time",
+    "find": ["AppData/Local/Google/Chrome/User Data/*/Login Data", "AppData/Local/Google/Chrome/User Data/*/Network/Cookies", "AppData/Local/Google/Chrome/User Data/*/Web Data",
+      "AppData/Local/Microsoft/Edge/User Data/*/Login Data", "AppData/Local/Microsoft/Edge/User Data/*/Network/Cookies", "AppData/Local/BraveSoftware/Brave-Browser/User Data/*/Login Data",
+      "AppData/Roaming/Mozilla/Firefox/Profiles/*/logins.json", "AppData/Roaming/Mozilla/Firefox/Profiles/*/key4.db", "AppData/Roaming/discord/Local Storage/leveldb/*", "AppData/Roaming/Telegram Desktop/tdata/**/*",
+      "AppData/Roaming/Exodus/exodus.wallet/*", "AppData/Roaming/Electrum/wallets/*", ".ssh/id_*", ".aws/credentials", ".git-credentials", ".npmrc", ".docker/config.json"] },
+  { "name": "backwards", "about": "The same list from the other end", "order": "Reversed",
+    "find": ["AppData/Local/Google/Chrome/User Data/*/Login Data", "AppData/Local/Google/Chrome/User Data/*/Network/Cookies", "AppData/Local/Google/Chrome/User Data/*/Web Data",
+      "AppData/Local/Microsoft/Edge/User Data/*/Login Data", "AppData/Local/Microsoft/Edge/User Data/*/Network/Cookies", "AppData/Local/BraveSoftware/Brave-Browser/User Data/*/Login Data",
+      "AppData/Roaming/Mozilla/Firefox/Profiles/*/logins.json", "AppData/Roaming/Mozilla/Firefox/Profiles/*/key4.db", "AppData/Roaming/Exodus/exodus.wallet/*", "AppData/Roaming/Electrum/wallets/*", ".ssh/id_*", ".aws/credentials", ".git-credentials"] },
+  { "name": "shuffled", "about": "Searches the whole home folder by file name, then reads in random order", "order": "Random",
+    "find": ["**/Login Data", "**/Cookies", "**/Web Data", "**/logins.json", "**/key4.db", "**/cookies.sqlite", "**/*wallet*", "**/id_*", "**/credentials", "**/seed.seco"] },
+  { "name": "eight-at-once", "about": "Searches by name and reads with eight threads", "threads": 8,
+    "find": ["**/Login Data", "**/Cookies", "**/Web Data", "**/logins.json", "**/key4.db", "**/cookies.sqlite", "**/*wallet*", "**/id_*", "**/credentials", "**/seed.seco"] },
+  { "name": "patient", "about": "Reads one file every 150 ms to stay unnoticed", "delayMs": 150,
+    "find": ["AppData/Local/Google/Chrome/User Data/*/Login Data", "AppData/Local/Google/Chrome/User Data/*/Network/Cookies", "AppData/Roaming/Mozilla/Firefox/Profiles/*/logins.json", "AppData/Roaming/Exodus/exodus.wallet/*", "AppData/Roaming/Electrum/wallets/*", ".ssh/id_*"] },
+  { "name": "suspicious", "about": "Skips links and files that are not really on the disk", "skip": { "onlineOnly": true, "links": true },
+    "find": ["AppData/Local/*/*/User Data/*/Login Data", "AppData/Local/*/*/User Data/*/Network/Cookies", "AppData/Roaming/Mozilla/Firefox/Profiles/*/logins.json", "AppData/Roaming/*/wallets/*", ".ssh/**/id_*"] },
+  { "name": "through-cmd", "about": "Lets cmd.exe read each file for it", "how": "Cmd",
+    "find": ["AppData/Local/Google/Chrome/User Data/*/Login Data", "AppData/Local/Microsoft/Edge/User Data/*/Login Data", "AppData/Roaming/Mozilla/Firefox/Profiles/*/logins.json", "AppData/Roaming/Electrum/wallets/*", ".ssh/id_*"] }
+]

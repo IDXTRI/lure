@@ -1,0 +1,6 @@
+bin/
+obj/
+.packages/
+work/
+*.user
+LINKEDIN_POST.md

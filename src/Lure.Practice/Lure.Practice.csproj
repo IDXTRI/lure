@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>lure-practice</AssemblyName><TieredPGO>false</TieredPGO></PropertyGroup>
+  <ItemGroup><EmbeddedResource Include="plans\*.json" LogicalName="%(Filename)%(Extension)" /></ItemGroup>
+</Project>

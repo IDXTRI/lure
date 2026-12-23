@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>lure-bench</AssemblyName></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\Lure.Core\Lure.Core.csproj" /><ProjectReference Include="..\Lure.Practice\Lure.Practice.csproj" /></ItemGroup>
+</Project>
