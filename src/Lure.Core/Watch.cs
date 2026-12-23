@@ -28,6 +28,7 @@ public sealed class Visitor(int id, Who who, Who reader)
     public long ToldAt { get; internal set; }
     public long PausedAt { get; internal set; }
     public int SecretsAtPause { get; internal set; }
+    public string KnownWhenTold { get; internal set; } = "";
 }
 
 public sealed record Card(int Id, DateTime At, Level Level, State State, string Program, string? Place, int Pid, string? ReadWith, string? StartedBy, string Why, string? NotPaused, string[] Titles, After[] Hoped, int Files, double? MsToPause);
@@ -167,11 +168,12 @@ public sealed unsafe class Watch : IDisposable
         lock (_gate)
         {
             if (v.State != State.Running || _closed) return;
-            verdict = Judge.Decide(new(who.Kind, who.AdminOnly, who.IsScriptEngine || reader.IsScriptEngine, v.Secrets.Count, v.Ordinary.Count, () => who.AdminOnly || who.Path != null && Native.Signed(who.Path)));
+            verdict = Judge.Decide(new(who.Kind, who.AdminOnly, who.IsScriptEngine || reader.IsScriptEngine, v.Secrets.Count, v.Ordinary.Count, () => who.AdminOnly || who.Path != null && Native.Signed(who.Path), who.IsFileTool));
             news = verdict.Level > v.Verdict.Level || verdict.Level != Level.None && v.Verdict.Level == Level.None;
             // Once alarmed, stay alarmed: reading ordinary files afterwards does not make up for it.
             if (verdict.Level >= v.Verdict.Level) v.Verdict = verdict;
             if (verdict.Level == Level.Alarm && v.ToldAt == 0) v.ToldAt = Stopwatch.GetTimestamp();
+            if (verdict.Level >= Level.Ask && v.KnownWhenTold == "") v.KnownWhenTold = $"{v.Secrets.Count} secret and {v.Ordinary.Count} ordinary files, {(Stopwatch.GetTimestamp() - v.FirstSecret) * 1000 / Stopwatch.Frequency} ms after the first secret";
             if (verdict is { Level: Level.Alarm, MayPause: true }) TryPause(v);
         }
         if (rehearsal) lock (_gate) { v.Hold?.Resume(); v.Hold?.Dispose(); _visitors.Remove(who.Key); return; }

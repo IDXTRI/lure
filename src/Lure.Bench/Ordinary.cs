@@ -49,10 +49,10 @@ public static class Ordinary
         var clock = Stopwatch.StartNew(); string? problem = null;
         try { job.Do(home.Home, outside); } catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception) { problem = e.Message; }
         double took = clock.Elapsed.TotalSeconds;
-        Thread.Sleep(200);
+        Thread.Sleep(700); // longer than the second look LURE takes at copy tools, or its verdict would be missed here
         var seen = watch.Visitors;
         int N(Level l) => seen.Count(v => v.Verdict.Level == l);
-        var r = new Outcome(job.Name, job.What, job.Whole, watch.Openings, N(Level.Alarm), paused, N(Level.Ask), N(Level.Quiet), string.Join("; ", seen.Select(v => $"{v.Who.Name} {v.Who.Kind} {v.Verdict.Level}: {v.Verdict.Why}")), took, problem);
+        var r = new Outcome(job.Name, job.What, job.Whole, watch.Openings, N(Level.Alarm), paused, N(Level.Ask), N(Level.Quiet), string.Join("; ", seen.Select(v => $"{v.Who.Name} {v.Who.Kind} {v.Verdict.Level}{(v.KnownWhenTold == "" ? "" : $" (knowing {v.KnownWhenTold})")}: {v.Verdict.Why}")), took, problem);
         Directory.Delete(outside, true);
         return r;
     }

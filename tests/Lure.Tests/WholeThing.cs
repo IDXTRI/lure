@@ -90,7 +90,7 @@ public class WholeThing : IDisposable
         Assert.False(thief.HasExited);
         Assert.True(watch.LetGo(v.Id));
         Assert.True(thief.WaitForExit(20_000), "did not go on");
-        Assert.True(j.Lines().Count > read);
+        Assert.True(j.Finished != 0, "it ended without finishing its list"); // on a busy PC it may have had nothing left to read, so counting files proves nothing here
     }
 
     /// <summary>The honest limit: whoever knows exactly which file to read, and reads only that one, meets no fake.</summary>

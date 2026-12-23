@@ -14,8 +14,9 @@ public enum Level
 
 /// <param name="Secrets">Different fake secrets this program opened.</param>
 /// <param name="Ordinary">Different files it opened in the folders that hold nothing of value.</param>
+/// <param name="FileTool">A plain copy, zip or search tool, with no other program behind it.</param>
 /// <param name="Trusted">Runs from a place only an administrator can change, or carries a valid signature. Asked only when needed.</param>
-public sealed record Facts(Kind Kind, bool AdminOnly, bool ScriptEngine, int Secrets, int Ordinary, Func<bool> Trusted);
+public sealed record Facts(Kind Kind, bool AdminOnly, bool ScriptEngine, int Secrets, int Ordinary, Func<bool> Trusted, bool FileTool = false);
 
 public sealed record Verdict(Level Level, bool MayPause, string Why);
 
@@ -40,6 +41,7 @@ public static class Judge
                 ? new(Level.Quiet, false, "It went through everything, ordinary files too, like a backup, a search or a zip does.")
                 : new(Level.Ask, false, "It went through everything, ordinary files too. A backup does that, but LURE does not know this program.");
         if (f.Kind == Kind.WindowsPart) return new(Level.Ask, false, "It is part of Windows, so LURE leaves it alone. If you opened this file yourself, all is well.");
+        if (f.FileTool) return new(Level.Ask, false, "A copy or search tool opened your fake secrets, and LURE cannot see who told it to.");
         // An installed program can only be put there by an administrator. A browser that imports passwords from another one is such a case.
         if (f.Kind == Kind.Program && f.AdminOnly) return new(Level.Alarm, false, "It went straight for the secrets. It is an installed program, so LURE does not pause it.");
         return new(Level.Alarm, true, "It went straight for the secrets and left the ordinary files alone.");

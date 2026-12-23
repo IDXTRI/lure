@@ -15,7 +15,7 @@ switch (args.FirstOrDefault())
     case "thieves": Thieves(); break;
     case "ordinary": OrdinaryWork(); break;
     case "work": Load.Work(Option("--file")!); break;
-    default: Console.WriteLine("lure-bench thieves [--set known|aside] [--runs 10] [--only NAME] [--tell] [--busy] [--patience MS] [--idle SECONDS]\nlure-bench ordinary [--runs 2] [--only NAME,NAME] [--patience MS] [--save FILE]"); break;
+    default: Console.WriteLine("lure-bench thieves [--set known|aside] [--runs 10] [--only NAME] [--tell] [--busy] [--patience MS] [--idle SECONDS]\nlure-bench ordinary [--runs 2] [--only NAME,NAME] [--busy] [--patience MS] [--save FILE]"); break;
 }
 
 void Thieves()
@@ -55,7 +55,7 @@ void OrdinaryWork()
     Nest.Open(Path.Combine(PracticeHome.RootOf(number), "nest.json"))?.Remove();
     var home = PracticeHome.Create(number);
     var nest = Nest.Place(home.Home, home.BookPath, practice: true);
-    using var load = new Load(0, home.Root);
+    using var load = new Load(Has("--busy") ? 2 : 0, home.Root);
     var all = new List<Ordinary.Outcome>();
     try
     {

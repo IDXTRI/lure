@@ -17,6 +17,12 @@ public class Pieces
     [Fact] public void Going_through_everything_with_an_unknown_program_asks() => Assert.Equal((Level.Ask, false), (Decide(Kind.Program, 9, 9).Level, Decide(Kind.Program, 9, 9).MayPause));
     [Fact] public void A_script_that_goes_through_everything_asks_even_if_its_engine_is_signed() => Assert.Equal(Level.Ask, Decide(Kind.Helper, 9, 9, script: true, trusted: true).Level);
     [Fact] public void One_ordinary_file_is_not_enough_of_an_excuse() => Assert.Equal(Level.Alarm, Decide(Kind.Program, 1, 1).Level);
+    [Fact]
+    public void A_copy_tool_with_nobody_behind_it_is_asked_about_and_never_paused()
+    {
+        Verdict V(int ordinary) => Judge.Decide(new(Kind.Helper, true, false, 5, ordinary, () => true, FileTool: true));
+        Assert.Equal((Level.Ask, false), (V(0).Level, V(0).MayPause)); Assert.Equal(Level.Quiet, V(2).Level);
+    }
     [Fact] public void An_installed_program_is_reported_but_not_paused() => Assert.Equal((Level.Alarm, false), (Decide(Kind.Program, 1, adminOnly: true).Level, Decide(Kind.Program, 1, adminOnly: true).MayPause));
 
     [Theory, InlineData(Kind.Security), InlineData(Kind.Service), InlineData(Kind.Explorer), InlineData(Kind.WindowsPart), InlineData(Kind.Unknown)]
