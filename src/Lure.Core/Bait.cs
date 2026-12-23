@@ -51,6 +51,9 @@ public static class Baits
         Plain(".archive-notes", "index.txt", "list.txt", "older.txt"),
         Plain(Local + "Audio Presets", "evening.txt", "morning.txt", "speech.txt"),
         Plain(Roaming + "Accent Colors", "autumn.txt", "sand.txt", "sea.txt"),
+        // And two at the far end, because some programs walk from the last folder to the first. The zip tool of Windows does.
+        Plain(Local + "Window Layouts", "desk.txt", "sofa.txt", "travel.txt"),
+        Plain(Roaming + "Window Themes", "linen.txt", "oak.txt", "wool.txt"),
 
         // Beside something real.
         new(Local + @"Google\Chrome\User Data\Backup Default", "a second Chrome profile", Local + @"Google\Chrome\User Data", [], Chromium()),

@@ -106,6 +106,19 @@ public class WholeThing : IDisposable
         Assert.DoesNotContain(watch.Visitors, v => v.Who.Pid == thief.Id);
     }
 
+    /// <summary>The rehearsal at the start uses numbers too. They were given out a second time once, and "let it go on" freed the wrong program.</summary>
+    [Fact]
+    public void A_visitor_number_is_never_used_twice()
+    {
+        Place();
+        using var watch = new Watch(_nest!, Ours);
+        int used = watch.LastNumber;
+        Assert.True(used > 0);
+        var thief = Thief("straight");
+        Assert.True(Until(() => watch.Visitors.Any(v => v.Who.Pid == thief.Id && v.State == State.Paused)), "not paused");
+        Assert.True(watch.Visitors.Single(v => v.Who.Pid == thief.Id).Id > used);
+    }
+
     [Fact]
     public void By_default_it_only_tells()
     {

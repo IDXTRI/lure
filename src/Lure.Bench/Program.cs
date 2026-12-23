@@ -13,7 +13,9 @@ Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; // as the
 switch (args.FirstOrDefault())
 {
     case "thieves": Thieves(); break;
-    default: Console.WriteLine("lure-bench thieves [--set known|aside] [--runs 10] [--only NAME] [--tell] [--patience MS] [--idle SECONDS]"); break;
+    case "ordinary": OrdinaryWork(); break;
+    case "work": Load.Work(Option("--file")!); break;
+    default: Console.WriteLine("lure-bench thieves [--set known|aside] [--runs 10] [--only NAME] [--tell] [--busy] [--patience MS] [--idle SECONDS]\nlure-bench ordinary [--runs 2] [--only NAME,NAME] [--patience MS] [--save FILE]"); break;
 }
 
 void Thieves()
@@ -25,6 +27,7 @@ void Thieves()
     var alone = plans.ToDictionary(p => p.Name, p => Runner.Alone(p, home, number));
     var all = new List<Run>();
     var nest = Nest.Place(home.Home, home.BookPath, practice: true);
+    using var load = new Load(Has("--busy") ? 2 : 0, home.Root);
     try
     {
         Console.WriteLine($"{"thief",-16} {"noticed",8} {"paused",7} {"real files reached first",26} {"ms to first fake",17} {"fake to pause ms",18} {"alone",12}");
@@ -42,5 +45,30 @@ void Thieves()
         }
     }
     finally { var left = nest.Remove(); if (left.Count > 0) Console.WriteLine("Left behind: " + string.Join(", ", left)); }
-    if (Option("--save") is { } file) File.WriteAllText(file, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals }));
+    Console.WriteLine($"The processor was {load.Percent:0}% busy while this ran{(Has("--busy") ? ", with two busy programs of our own" : "")}.");
+    if (Option("--save") is { } file) File.WriteAllText(file, JsonSerializer.Serialize(new { Date = DateTime.Now.ToString("yyyy-MM-dd"), ProcessorBusyPercent = Math.Round(load.Percent), Runs = all }, new JsonSerializerOptions { WriteIndented = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals }));
+}
+
+void OrdinaryWork()
+{
+    int runs = int.Parse(Option("--runs") ?? "2"); var only = Option("--only")?.Split(',');
+    Nest.Open(Path.Combine(PracticeHome.RootOf(number), "nest.json"))?.Remove();
+    var home = PracticeHome.Create(number);
+    var nest = Nest.Place(home.Home, home.BookPath, practice: true);
+    using var load = new Load(0, home.Root);
+    var all = new List<Ordinary.Outcome>();
+    try
+    {
+        Console.WriteLine($"{"job",-16} {"fakes opened",12} {"alarms",7} {"paused",7} {"asked",6} {"explained",10} {"seconds",8}");
+        foreach (var job in Ordinary.Jobs.Where(j => only is null || only.Contains(j.Name)))
+            for (int i = 0; i < runs; i++)
+            {
+                var o = Ordinary.Try(job, home, nest, TimeSpan.FromMilliseconds(double.Parse(Option("--patience") ?? "0")));
+                all.Add(o);
+                Console.WriteLine($"{o.Name,-16} {o.Opened,12} {o.Alarms,7} {o.Paused,7} {o.Asked,6} {o.Explained,10} {o.Seconds,8:0.0}  {o.Seen}{(o.Problem is null ? "" : "  PROBLEM " + o.Problem)}");
+            }
+    }
+    finally { var left = nest.Remove(); if (left.Count > 0) Console.WriteLine("Left behind: " + string.Join(", ", left)); }
+    Console.WriteLine($"The processor was {load.Percent:0}% busy while this ran.");
+    if (Option("--save") is { } file) File.WriteAllText(file, JsonSerializer.Serialize(new { Date = DateTime.Now.ToString("yyyy-MM-dd"), ProcessorBusyPercent = Math.Round(load.Percent), Runs = all }, new JsonSerializerOptions { WriteIndented = true }));
 }

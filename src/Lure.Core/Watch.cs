@@ -22,6 +22,7 @@ public sealed class Visitor(int id, Who who, Who reader)
     internal readonly HashSet<string> Secrets = new(StringComparer.OrdinalIgnoreCase), Ordinary = new(StringComparer.OrdinalIgnoreCase), Titles = [];
     internal readonly HashSet<After> Hoped = [];
     internal Paused? Hold;
+    internal bool Waiting;
     /// <summary>For measuring: Stopwatch times of the first fake secret, the first alarm and the pause.</summary>
     public long FirstSecret { get; internal set; }
     public long ToldAt { get; internal set; }
@@ -48,7 +49,8 @@ public sealed unsafe class Watch : IDisposable
     readonly HashSet<(int, long)> _fine = [];
     readonly Lock _gate = new();
     readonly TimeSpan _patience;
-    int _next;
+    int _next; // never set back: Windows can be a visitor during the rehearsal already, and two visitors with one number means letting the wrong one go
+    internal int LastNumber { get { lock (_gate) return _next; } }
     /// <summary>Raised when a program gets a new or a more serious verdict.</summary>
     public event Action<Visitor>? Noticed;
     public int Openings;
@@ -68,7 +70,6 @@ public sealed unsafe class Watch : IDisposable
             b.Key = Cloud.Connect(nest.Full(f), &Opened, GCHandle.ToIntPtr(b.Self));
         }
         Ring(times: 3);
-        lock (_gate) _next = 0;
     }
 
     /// <summary>The argument that makes any LURE program act as the bell ringer: "ring COUNT FILE...".</summary>
@@ -134,7 +135,7 @@ public sealed unsafe class Watch : IDisposable
         if (!rehearsal) Interlocked.Increment(ref Openings);
         var reader = Who.Look(pid, image);
         var who = reader.Responsible(_mine);
-        Visitor v; Verdict verdict; bool news;
+        Visitor v;
         lock (_gate)
         {
             if (!_visitors.TryGetValue(who.Key, out v!)) _visitors[who.Key] = v = new Visitor(++_next, who, reader);
@@ -143,10 +144,29 @@ public sealed unsafe class Watch : IDisposable
             else if (folder.Ordinary) v.Ordinary.Add(id);
             if (v.State != State.Running || _fine.Contains(who.Key)) return;
         }
-        if (_patience > TimeSpan.Zero && v.Secrets.Count > 0 && v.Ordinary.Count < Judge.GoingThroughEverything && v.ToldAt == 0) Thread.Sleep(_patience);
+        // With many threads a secret can be opened a moment before the ordinary files next door, so a copy or search tool gets a second look.
+        // When another program started the tool, "who" is that program, and it is judged at once.
+        // Never wait right here: this thread belongs to Windows, and it brings the news that is being waited for.
+        var wait = who.IsFileTool && _patience < SecondLook ? SecondLook : _patience;
+        if (wait > TimeSpan.Zero && !rehearsal)
+        {
+            lock (_gate)
+                if (v.Secrets.Count > 0 && v.Ordinary.Count < Judge.GoingThroughEverything && v.ToldAt == 0)
+                {
+                    if (!v.Waiting) { v.Waiting = true; Task.Delay(wait).ContinueWith(_ => Settle(v, reader, false), TaskScheduler.Default); }
+                    return;
+                }
+        }
+        Settle(v, reader, rehearsal);
+    }
+
+    /// <summary>Judges what is known about this visitor now, and acts on it.</summary>
+    void Settle(Visitor v, Who reader, bool rehearsal)
+    {
+        var who = v.Who; Verdict verdict; bool news;
         lock (_gate)
         {
-            if (v.State != State.Running) return;
+            if (v.State != State.Running || _closed) return;
             verdict = Judge.Decide(new(who.Kind, who.AdminOnly, who.IsScriptEngine || reader.IsScriptEngine, v.Secrets.Count, v.Ordinary.Count, () => who.AdminOnly || who.Path != null && Native.Signed(who.Path)));
             news = verdict.Level > v.Verdict.Level || verdict.Level != Level.None && v.Verdict.Level == Level.None;
             // Once alarmed, stay alarmed: reading ordinary files afterwards does not make up for it.
@@ -158,6 +178,8 @@ public sealed unsafe class Watch : IDisposable
         if (v.State == State.Paused) WriteDown();
         if (news) { v.StartedBy ??= who.Parent()?.Name; Noticed?.Invoke(v); }
     }
+
+    static readonly TimeSpan SecondLook = TimeSpan.FromMilliseconds(250);
 
     void TryPause(Visitor v)
     {
@@ -173,7 +195,9 @@ public sealed unsafe class Watch : IDisposable
         lock (_gate)
         {
             var now = _visitors.Values.Where(v => v.State == State.Paused).SelectMany(v => v.Hold!.Programs).Select(p => $"{p.Pid} {p.Created}").ToList();
-            if (now.Count > 0) File.WriteAllLines(PausedList, now); else File.Delete(PausedList);
+            // The list only helps after a crash. When it cannot be written, the user must still hear about the paused program.
+            try { if (now.Count > 0) File.WriteAllLines(PausedList, now); else File.Delete(PausedList); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Trace.WriteLine(e); }
         }
     }
 
@@ -208,8 +232,10 @@ public sealed unsafe class Watch : IDisposable
         }
     }
 
+    bool _closed;
     public void Dispose()
     {
+        lock (_gate) _closed = true; // a second look that comes later must not pause anybody any more
         foreach (var b in _bells) { if (b.Key != 0) Cloud.Disconnect(b.Key); if (b.Self.IsAllocated) b.Self.Free(); }
         LetAllGo();
     }

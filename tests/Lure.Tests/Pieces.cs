@@ -30,6 +30,8 @@ public class Pieces
     [Fact] public void The_real_explorer_is_the_desktop() => Assert.Equal(Kind.Explorer, Who.KindOf(5000, Windows + @"\explorer.exe", 1, true, false));
     [Fact] public void A_program_that_only_calls_itself_explorer_is_not() => Assert.Equal(Kind.Program, Who.KindOf(5000, @"C:\Users\x\AppData\Local\Temp\explorer.exe", 1, false, false));
     [Fact] public void A_program_that_only_calls_itself_svchost_is_not() => Assert.Equal(Kind.Program, Who.KindOf(5000, @"C:\Users\x\Downloads\svchost.exe", 1, false, false));
+    [Theory, InlineData(@"C:\Windows\System32\Robocopy.exe", true, true), InlineData(@"C:\Users\x\Downloads\robocopy.exe", false, false), InlineData(@"C:\Windows\System32\cmd.exe", true, false), InlineData(@"C:\Program Files\Python\python.exe", true, false)]
+    public void Only_real_file_tools_get_a_second_look(string path, bool adminOnly, bool expected) => Assert.Equal(expected, new Who(5000, 1, path, 0, Who.KindOf(5000, path, 1, adminOnly, false), adminOnly).IsFileTool);
     [Fact] public void The_windows_folder_is_admin_only_and_this_project_is_not() => Assert.Equal((true, false), (Native.AdminOnlyPlace(Windows + @"\explorer.exe"), Native.AdminOnlyPlace(Environment.ProcessPath!.Contains("dotnet") ? typeof(Pieces).Assembly.Location : Environment.ProcessPath!)));
 
     [Fact]
@@ -56,15 +58,19 @@ public class Pieces
         if (text.StartsWith("SQLite format 3")) Assert.True(bytes.Length >= 4096 && bytes.Length % 4096 == 0, "not a whole database");
     }
 
-    [Fact] public void Every_home_gets_ordinary_folders_and_they_come_first_in_a_list()
+    [Fact]
+    public void Whoever_walks_through_everything_meets_ordinary_files_first_from_either_end()
     {
-        var plain = Baits.All.Where(b => b.Ordinary).Select(b => b.Folder).ToList();
-        Assert.Equal(3, plain.Count);
-        foreach (var root in new[] { "", @"AppData\Local\", @"AppData\Roaming\" })
+        var all = Baits.All.Select(b => b.Folder).ToList();
+        var plain = Baits.All.Where(b => b.Ordinary).ToList();
+        Assert.All(plain, p => Assert.True(p.Files.Length >= Judge.GoingThroughEverything));
+        foreach (var root in new[] { @"AppData\Local\", @"AppData\Roaming\" })
         {
-            string First(IEnumerable<string> f) => f.Where(x => x.StartsWith(root) && (root != "" || !x.StartsWith("AppData"))).Min(StringComparer.OrdinalIgnoreCase)!;
-            Assert.Contains(First(Baits.All.Select(b => b.Folder)), plain);
+            var here = all.Where(f => f.StartsWith(root)).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            Assert.Contains(here[0], plain.Select(p => p.Folder));
+            Assert.Contains(here[^1], plain.Select(p => p.Folder));
         }
+        Assert.Contains(all.Min(StringComparer.OrdinalIgnoreCase)!, plain.Select(p => p.Folder)); // from the far end of the home folder, AppData comes before the hidden folders
     }
 
     [Theory, InlineData("../x"), InlineData("C:/Users/*"), InlineData("a/../../b")]

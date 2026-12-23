@@ -31,6 +31,9 @@ public sealed record Who(int Pid, long Created, string? Path, int ParentPid, Kin
         "findstr", "find", "more", "sort", "fc", "comp", "print", "expand", "makecab", "msbuild", "installutil", "wmic", "bitsadmin", "ftp", "scp", "sftp", "ssh", "openfiles", "dllhost-run", "regasm", "regsvcs", "applaunch",
         "python", "pythonw", "python3", "py", "pyw", "node", "bun", "deno", "java", "javaw", "ruby", "perl", "php", "lua", "git", "dotnet", "wsl", "conhost"], StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Tools that only copy, pack or search files, and cannot be made to run anything else.</summary>
+    static readonly HashSet<string> FileTools = new(["robocopy", "xcopy", "tar", "findstr", "find", "grep", "cp", "ls", "gzip", "zip"], StringComparer.OrdinalIgnoreCase);
+
     static readonly ConcurrentDictionary<(int, long), Who> _known = new();
 
     public static Who Look(int pid, string? pathFromWindows = null)
@@ -67,6 +70,8 @@ public sealed record Who(int Pid, long Created, string? Path, int ParentPid, Kin
         return p.Created != 0 && p.Created <= Created ? p : null;
     }
 
+    /// <summary>One of those, from a place only an administrator can change. A program that merely calls itself robocopy is not.</summary>
+    public bool IsFileTool => Kind == Kind.Helper && AdminOnly && FileTools.Contains(System.IO.Path.GetFileNameWithoutExtension(Path!));
     public bool IsShell => Path != null && Shells.Contains(System.IO.Path.GetFileNameWithoutExtension(Path));
     public bool IsScriptEngine => Kind == Kind.Helper && Path != null && System.IO.Path.GetFileNameWithoutExtension(Path).ToLowerInvariant() is "python" or "pythonw" or "python3" or "node" or "bun" or "deno" or "java" or "javaw" or "powershell" or "pwsh" or "wscript" or "cscript" or "mshta" or "ruby" or "perl" or "php" or "rundll32" or "regsvr32";
 
