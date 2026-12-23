@@ -22,7 +22,7 @@ public enum Kind
 /// <summary>One running program, looked at without a list of all others, so it takes well under a millisecond.</summary>
 public sealed record Who(int Pid, long Created, string? Path, int ParentPid, Kind Kind, bool AdminOnly)
 {
-    public string Name => Path is null ? "a program that already ended" : System.IO.Path.GetFileName(Path);
+    public string Name => Path is null ? "a program that already ended" : Pid <= 4 ? "Windows" : System.IO.Path.GetFileName(Path);
     public (int, long) Key => (Pid, Created);
 
     static readonly string Windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -41,13 +41,14 @@ public sealed record Who(int Pid, long Created, string? Path, int ParentPid, Kin
         string? path = (h.IsInvalid ? null : Native.ImagePath(h)) ?? (pathFromWindows is null or "UNKNOWN" ? null : Native.DosPath(pathFromWindows));
         int session = Native.SessionOf(pid);
         bool adminOnly = path != null && Native.AdminOnlyPlace(path);
-        var who = new Who(pid, created, path, h.IsInvalid ? 0 : Native.ParentOf(h), KindOf(path, session, adminOnly, !h.IsInvalid && Native.IsProtectedAntivirus(h)), adminOnly);
+        var who = new Who(pid, created, path, h.IsInvalid ? 0 : Native.ParentOf(h), KindOf(pid, path, session, adminOnly, !h.IsInvalid && Native.IsProtectedAntivirus(h)), adminOnly);
         if (created != 0) { if (_known.Count > 2000) _known.Clear(); _known[who.Key] = who; }
         return who;
     }
 
-    static Kind KindOf(string? path, int session, bool adminOnly, bool protectedAntivirus)
+    internal static Kind KindOf(int pid, string? path, int session, bool adminOnly, bool protectedAntivirus)
     {
+        if (pid is > 0 and <= 4) return Kind.Service; // Windows itself. It opens files again after others have used them, and does not say in which session it runs
         if (protectedAntivirus) return Kind.Security;
         if (session == 0) return Kind.Service; // a normal program cannot get there
         if (path is null) return Kind.Unknown;

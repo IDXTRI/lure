@@ -13,7 +13,7 @@ Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; // as the
 switch (args.FirstOrDefault())
 {
     case "thieves": Thieves(); break;
-    default: Console.WriteLine("lure-bench thieves [--set known|aside] [--runs 10] [--only NAME] [--tell] [--patience MS]"); break;
+    default: Console.WriteLine("lure-bench thieves [--set known|aside] [--runs 10] [--only NAME] [--tell] [--patience MS] [--idle SECONDS]"); break;
 }
 
 void Thieves()
@@ -24,7 +24,7 @@ void Thieves()
     var home = PracticeHome.Create(number);
     var alone = plans.ToDictionary(p => p.Name, p => Runner.Alone(p, home, number));
     var all = new List<Run>();
-    var nest = Nest.Place(home.Home, home.BookPath);
+    var nest = Nest.Place(home.Home, home.BookPath, practice: true);
     try
     {
         Console.WriteLine($"{"thief",-16} {"noticed",8} {"paused",7} {"real files reached first",26} {"ms to first fake",17} {"fake to pause ms",18} {"alone",12}");
@@ -33,7 +33,7 @@ void Thieves()
             var rs = new List<Run>();
             for (int i = 0; i < runs; i++)
             {
-                rs.Add(Runner.Once(p, home, number, nest, alone[p.Name].Real, pause, TimeSpan.FromMilliseconds(double.Parse(Option("--patience") ?? "0"))));
+                rs.Add(Runner.Once(p, home, number, nest, alone[p.Name].Real, pause, TimeSpan.FromMilliseconds(double.Parse(Option("--patience") ?? "0")), double.Parse(Option("--idle") ?? "0")));
             }
             all.AddRange(rs);
             static string Mid(IEnumerable<double> v) { var s = v.Where(x => x >= 0).Order().ToArray(); return s.Length == 0 ? "-" : $"{s[s.Length / 2]:0.#} ({s[0]:0.#}-{s[^1]:0.#})"; }

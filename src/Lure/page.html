@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LURE</title>
+<style>
+:root{
+  color-scheme:light;
+  --oat:#f6efe3; --paper:#fffaf1; --sand:#eee2cd; --line:#e0d1b8; --cocoa:#3a281c; --soft:#6b5443;
+  --honey:#e0a030; --honey-deep:#8a570a; --wood:#a98560; --wood-deep:#7d5f43; --leaf:#4d7547; --ember:#b8432a; --ember-soft:#fae1d6;
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --head:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --out:cubic-bezier(.22,1,.36,1); --in:cubic-bezier(.55,0,1,.45);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--oat);color:var(--cocoa);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 24px 72px}
+header{display:flex;align-items:baseline;gap:12px;min-height:40px}
+.brand{font:650 19px/1 var(--head)} header p{margin:0;color:var(--soft);font-size:15px}
+#ears{margin-inline-start:auto;text-align:end}
+button{font:600 15px/1.2 var(--sans);color:var(--cocoa);background:var(--paper);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer;transition:transform .12s var(--out),background-color .12s var(--out)}
+button:hover{background:#fff} button:active{transform:scale(.97)} button.main{background:var(--honey);border-color:var(--honey);color:#2b1c0f} button.main:hover{background:#e9ad45}
+:focus-visible{outline:3px solid var(--honey-deep);outline-offset:3px}
+
+/* The rail of bells */
+.rail{position:relative;margin:20px 0 0;padding:0 14px}
+.rail::before{content:"";position:absolute;inset:0 0 auto;height:12px;border-radius:6px;background:linear-gradient(#b8936c,#9a7651)}
+.bells{display:flex;justify-content:space-between;list-style:none;margin:0;padding:8px 0 0;min-height:196px}
+.bells li{position:relative;flex:1 1 0;display:flex;justify-content:center;min-width:0}
+.swing{transform-origin:50% 0;display:flex;flex-direction:column;align-items:center}
+.cord{width:2px;background:var(--wood-deep);height:var(--drop)}
+.bell{width:44px;height:48px;display:block;margin-top:-2px;overflow:visible}
+.ordinary .bell{width:26px;height:29px}
+.body{fill:var(--honey);transition:fill .3s var(--out)} .lip{fill:var(--honey-deep);transition:fill .3s var(--out)} .clap{fill:var(--honey-deep);transition:fill .3s}
+.shine{fill:none;stroke:#ffe3a6;stroke-width:2.4;stroke-linecap:round;opacity:.85}
+.ordinary .body{fill:#cdb492} .ordinary .lip,.ordinary .clap{fill:var(--wood)} .ordinary .shine{stroke:#eadcc4}
+.waves{fill:none;stroke:var(--ember);stroke-width:2;stroke-linecap:round;opacity:0}
+.rung .body{fill:#d2583b} .rung .lip,.rung .clap{fill:#8c2f1b} .rung .shine{stroke:#ffc9b5}
+.rung .swing{animation:ring 1.9s var(--out) both} .rung .waves{animation:waves 1.9s var(--out) both}
+.seen .body{fill:#d9b36a}
+@keyframes ring{0%{transform:rotate(0)}7%{transform:rotate(20deg)}20%{transform:rotate(-16deg)}34%{transform:rotate(11deg)}49%{transform:rotate(-7deg)}65%{transform:rotate(4deg)}82%{transform:rotate(-1.5deg)}100%{transform:rotate(0)}}
+@keyframes waves{0%{opacity:0}12%{opacity:1}70%{opacity:.8}100%{opacity:.55}}
+.hello .swing{animation:settle 1.1s var(--out) both;animation-delay:calc(var(--i)*35ms)}
+@keyframes settle{0%{transform:rotate(-9deg)}35%{transform:rotate(5deg)}68%{transform:rotate(-2deg)}100%{transform:rotate(0)}}
+.tip{position:absolute;top:calc(var(--drop) + 58px);width:max-content;max-width:160px;text-align:center;font-size:13px;line-height:1.35;color:var(--soft);opacity:0;transform:translateY(-4px);transition:opacity .16s var(--out),transform .16s var(--out);pointer-events:none;background:var(--oat);padding:0 4px;z-index:1}
+.bells li:hover .tip,.bells li:focus-visible .tip{opacity:1;transform:none}
+.bells li:focus-visible{outline:0} .bells li:focus-visible .bell{outline:3px solid var(--honey-deep);outline-offset:4px;border-radius:12px}
+
+/* What happened */
+main{display:block}
+.say{max-width:760px}
+h1{font:650 clamp(32px,5.2vw,52px)/1.1 var(--head);letter-spacing:-.022em;margin:0 0 14px;text-wrap:balance;overflow-wrap:anywhere}
+.lead{font-size:18px;color:var(--soft);margin:0;max-width:62ch} .lead b{color:var(--cocoa);font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.enter{animation:rise .32s var(--out) both;animation-delay:calc(var(--n,0)*60ms)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.now{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;margin-top:36px;align-items:start}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:24px 26px;box-shadow:0 1px 2px #3a281c0d,0 14px 34px #3a281c10}
+h2{font:650 20px/1.3 var(--head);margin:0 0 10px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li+li{border-top:1px solid var(--line)}
+.steps label{display:grid;grid-template-columns:28px 1fr;gap:14px;padding:14px 0;cursor:pointer}
+.steps input{position:absolute;opacity:0;width:28px;height:28px;margin:0}
+.box{width:28px;height:28px;border-radius:9px;border:2px solid var(--wood);background:#fff;display:grid;place-items:center;transition:background-color .16s var(--out),border-color .16s var(--out)}
+.box svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .26s var(--out)}
+input:checked+.box{background:var(--leaf);border-color:var(--leaf)} input:checked+.box svg{stroke-dashoffset:0}
+input:focus-visible+.box{outline:3px solid var(--honey-deep);outline-offset:3px}
+.steps strong{display:block;font-weight:600;transition:color .2s} .steps span.how{color:var(--soft);font-size:15px;line-height:1.5;display:block} input:checked~.txt strong{color:var(--soft)}
+dl{margin:0} dt{font-size:14px;color:var(--soft)} dd{margin:0 0 14px;overflow-wrap:anywhere;font-weight:600} dd:last-child{margin-bottom:0}
+dd small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+.tag{display:inline-block;font-size:14px;font-weight:600;border-radius:999px;padding:4px 12px;margin-bottom:14px;background:var(--ember-soft);color:#8c2f1b} .tag.calm{background:#e3ecd9;color:#38592f} .tag.unsure{background:#fbe8c3;color:#6f4506}
+.past{margin-top:44px;max-width:760px} .past ul{list-style:none;margin:0;padding:0} .past li{display:grid;grid-template-columns:84px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.past time{white-space:nowrap;color:var(--soft);font-variant-numeric:tabular-nums} .past p{margin:0;color:var(--soft);font-size:15px} .past strong{font-weight:600}
+.limit{margin-top:40px;color:var(--soft);max-width:66ch;font-size:15px}
+#gone{position:fixed;inset:auto 0 0;background:var(--cocoa);color:var(--paper);text-align:center;padding:12px 20px;transform:translateY(100%);transition:transform .28s var(--out)} #gone.on{transform:none}
+@media(max-width:760px){.wrap{padding:18px 16px 56px}.now{grid-template-columns:1fr}.bells{flex-wrap:wrap;justify-content:flex-start;min-height:0;row-gap:8px}.bells li{flex:0 0 14.28%}.cord{height:calc(var(--drop)*.45)}.bell{width:34px;height:37px}.tip{display:none}.say{margin-top:22px}header{flex-wrap:wrap}#ears{margin-inline-start:0;width:100%;text-align:start}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><span class="brand">LURE</span><p>Lets Unwanted Readers Expose themselves</p><p id="ears" role="status"></p></header>
+  <div class="rail"><ul class="bells hello" id="bells" aria-label="The places where fake files are waiting"></ul></div>
+  <main>
+    <div class="say" id="say" aria-live="polite"></div>
+    <div id="now"></div>
+    <section class="past" id="past" hidden><h2>Earlier</h2><ul id="list"></ul></section>
+    <p class="limit" id="limit"></p>
+  </main>
+</div>
+<div id="gone" role="status">LURE has been closed. Nobody is listening now.</div>
+<script>
+const key = location.hash.slice(1) || sessionStorage.k || "";
+sessionStorage.k = key; history.replaceState(null, "", "/");
+const $ = id => document.getElementById(id);
+// Names of programs and folders come from outside, so text is only ever set as text.
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e; };
+const press = (what, id) => fetch(`/press?what=${what}${id ? `&id=${id}` : ""}`, { method: "POST", headers: { "X-Lure-Key": key } }).then(look);
+const button = (text, cls, go) => { const b = el("button", cls, text); b.type = "button"; b.onclick = go; return b; };
+const and = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
+const many = (n, one, more) => `${n} ${n === 1 ? one : more ?? one + "s"}`;
+
+const BELL = `<svg class="bell" viewBox="0 0 44 48" aria-hidden="true"><path class="waves" d="M-5 20q-4 8 0 16M49 20q4 8 0 16"/><circle class="clap" cx="22" cy="42" r="5"/><path class="body" d="M22 2c2.4 0 4 1.6 4 3.8C33 7.600 36 13.500 36 21c0 8 2 11.500 5 15H3c3-3.500 5-7 5-15 0-7.500 3-13.400 10-15.200C18 3.600 19.600 2 22 2z"/><rect class="lip" x="1.500" y="34" width="41" height="6" rx="3"/><path class="shine" d="M14.500 27c.6-6 .4-10.500 3.500-14"/></svg>`;
+const DROPS = [30, 58, 40, 78, 50, 92, 36, 70, 46, 86, 34, 62, 44, 74, 52, 88];
+
+const WANTED = { passwords: "saved passwords", sessions: "browser logins that are still open", cards: "saved cards", wallets: "crypto wallets", developerKeys: "developer keys", serverLogins: "server logins" };
+
+function steps(c) {
+  const h = new Set(c.hoped), s = [];
+  s.push(["Turn off Wi-Fi or pull the cable", "What it has not sent yet stays here."]);
+  if (c.state !== "paused") s.push([`End ${c.program} yourself`, "Open Task Manager with Ctrl+Shift+Esc, find it in the list and choose End task."]);
+  if (h.has("passwords") || h.has("sessions")) s.push(["On your phone, change your email password first", "Then sign out of all devices there. A new password alone may not close a stolen login."]);
+  if (h.has("wallets")) s.push(["Move your coins to a new wallet", "Use another device. The old recovery words may be known now."]);
+  if (h.has("developerKeys") || h.has("serverLogins")) s.push(["Replace your keys and server logins", "Remove the old ones at the service, then make new ones on a clean device."]);
+  if (h.has("cards")) s.push(["Watch your card", "Tell your bank if you see a payment you do not know."]);
+  s.push(["Scan this PC", "Windows Security, Virus & threat protection, Scan options, Microsoft Defender Offline scan."]);
+  return s;
+}
+
+function checklist(c) {
+  const ul = el("ul", "steps");
+  steps(c).forEach(([what, how], i) => {
+    const box = el("input"), id = `t${c.id}.${i}`; box.type = "checkbox"; box.checked = sessionStorage[id] === "1"; box.onchange = () => sessionStorage[id] = box.checked ? "1" : "0";
+    const tick = el("span", "box"); tick.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>';
+    ul.append(el("li", "", el("label", "", box, tick, el("span", "txt", el("strong", "", what), el("span", "how", how)))));
+  });
+  return ul;
+}
+
+function facts(c) {
+  const dl = el("dl"), add = (t, d, small) => dl.append(el("dt", "", t), el("dd", "", d, small ? el("small", "", small) : null));
+  add("Program", c.program, c.place);
+  if (c.readWith) add("It used", c.readWith);
+  if (c.startedBy) add("Started by", c.startedBy);
+  add("It opened", many(c.files, "fake file"), and(c.titles));
+  if (c.msToPause != null) add("Paused after", c.msToPause < 1 ? "less than 1 ms" : `${c.msToPause} ms`);
+  return dl;
+}
+
+function show(s) {
+  // Bells
+  const bells = $("bells");
+  if (!bells.children.length) s.places.forEach((p, i) => {
+    const li = el("li", p.ordinary ? "ordinary" : ""); li.tabIndex = 0; li.style.setProperty("--drop", DROPS[i % DROPS.length] + "px"); li.style.setProperty("--i", i);
+    const sw = el("div", "swing", el("span", "cord")); sw.insertAdjacentHTML("beforeend", BELL);
+    li.append(sw, el("span", "tip", p.ordinary ? "ordinary files, for comparison" : p.title)); bells.append(li);
+  });
+  const live = s.cards.filter(c => c.state !== "letGo"), top = live.find(c => c.level === "alarm") ?? live.find(c => c.level === "ask");
+  const touched = new Set(top?.titles ?? []), before = new Set(s.cards.flatMap(c => c.titles));
+  [...bells.children].forEach((li, i) => {
+    const p = s.places[i], on = !p.ordinary && touched.has(p.title);
+    if (on) bells.classList.remove("hello");
+    li.classList.toggle("rung", on); li.classList.toggle("seen", !p.ordinary && !on && before.has(p.title));
+  });
+  $("ears").textContent = s.listening === s.folders ? `Listening at all ${s.folders} places` : `Only ${s.listening} of ${s.folders} places answer`;
+
+  // The one thing that matters now
+  const say = $("say"), now = $("now"); say.replaceChildren(); now.replaceChildren();
+  const put = (n, e) => { e.classList.add("enter"); e.style.setProperty("--n", n); return e; };
+  const demo = s.mode === "demo";
+  if (!top) {
+    const last = s.cards[0];
+    say.append(put(0, el("h1", "", "All quiet.")),
+      put(1, el("p", "lead", last?.state === "letGo" ? `You let ${last.program} go on. LURE keeps listening.` : `${last ? "Nobody is going after your secrets." : "Nobody has touched your fake secrets."} The moment a program opens one, a bell rings here and LURE tells you which program it was.`)));
+    if (demo) say.append(put(2, el("div", "acts", button(s.reached == null ? "Let the practice thief in" : "Let it in again", "main", () => press("thief")))));
+  } else if (top.level === "alarm") {
+    const held = top.state === "paused";
+    say.append(put(0, el("span", "tag" + (held ? " calm" : ""), held ? "Paused, it cannot do anything now" : "Still running")),
+      put(0, el("h1", "", `${top.program} went for your secrets.`)),
+      put(1, el("p", "lead", `It opened fake files that only look like ${and(top.hoped.map(h => WANTED[h]).filter(Boolean))}. `, top.why + " ", !held && top.notPaused ? `LURE did not pause it: ${top.notPaused}.` : null)));
+    if (demo) say.append(put(1, Object.assign(el("p", "lead", el("b", "", "This is a rehearsal. "), `The program is LURE's own harmless practice thief. Before the bell rang it had read ${s.reached} of ${s.secrets} made-up secrets.`), { style: "margin-top:12px" })));
+    now.append(el("div", "now",
+      put(2, el("section", "sheet", el("h2", "", demo ? "What LURE would ask you to do" : "What to do now"), checklist(top))),
+      put(3, el("section", "sheet", el("h2", "", "What LURE saw"), facts(top)))));
+    now.append(put(4, el("div", "acts", button(held ? "This was me, let it go on" : "This was me", "", () => press("go", top.id)))));
+  } else {
+    say.append(put(0, el("span", "tag unsure", "Not sure")), put(0, el("h1", "", `Was this you, using ${top.program}?`)), put(1, el("p", "lead", top.why)),
+      put(2, el("div", "acts", button("Yes, that was me", "main", () => press("go", top.id)))));
+    now.append(el("div", "now", put(3, el("section", "sheet", el("h2", "", "If it was not you"), checklist(top))), put(4, el("section", "sheet", el("h2", "", "What LURE saw"), facts(top)))));
+  }
+
+  // Everything else
+  const rest = s.cards.filter(c => c !== top), list = $("list"); $("past").hidden = !rest.length; list.replaceChildren();
+  for (const c of rest) list.append(el("li", "", Object.assign(el("time"), { textContent: new Date(c.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }),
+    el("div", "", el("strong", "", c.program), el("p", "", c.state === "letGo" ? "You said this one is fine." : c.why))));
+  $("limit").textContent = "LURE only knows its own fake files. It never opens your real ones, so it cannot tell you whether a program reached some of them first.";
+}
+
+let last = "", misses = 0;
+async function look() {
+  try {
+    const r = await fetch("/state", { headers: { "X-Lure-Key": key } });
+    if (!r.ok) throw 0;
+    const text = await r.text(); misses = 0; $("gone").classList.remove("on");
+    if (text !== last) { last = text; show(JSON.parse(text)); }
+  } catch { if (++misses > 3) $("gone").classList.add("on"); }
+}
+look(); setInterval(look, 400);
+</script>
+</body>
+</html>

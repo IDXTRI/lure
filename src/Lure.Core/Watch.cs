@@ -29,7 +29,7 @@ public sealed class Visitor(int id, Who who, Who reader)
     public int SecretsAtPause { get; internal set; }
 }
 
-public sealed record Card(int Id, DateTime At, Level Level, State State, string Program, string? Place, string? ReadWith, string? StartedBy, string Why, string? NotPaused, string[] Titles, After[] Hoped, int Files);
+public sealed record Card(int Id, DateTime At, Level Level, State State, string Program, string? Place, int Pid, string? ReadWith, string? StartedBy, string Why, string? NotPaused, string[] Titles, After[] Hoped, int Files, double? MsToPause);
 
 /// <summary>Listens at the fake files. For each visit: who is it, what has it opened so far, what does that mean, and pause it if that is allowed.</summary>
 public sealed unsafe class Watch : IDisposable
@@ -58,6 +58,7 @@ public sealed unsafe class Watch : IDisposable
     public Watch(Nest nest, Brake brake, TimeSpan patience = default)
     {
         Nest = nest; _brake = brake; _patience = patience;
+        Brake.LetGoFrom(PausedList);
         Native.Signed(Environment.ProcessPath!);
         foreach (var f in nest.Folders)
         {
@@ -72,6 +73,8 @@ public sealed unsafe class Watch : IDisposable
 
     /// <summary>The argument that makes any LURE program act as the bell ringer: "ring COUNT FILE...".</summary>
     public const string RingWord = "ring-the-bells";
+    /// <summary>The program to start for that: this one, unless told otherwise.</summary>
+    public static string Ringer { get; set; } = Environment.ProcessPath!;
     /// <summary>Call this first in Main. A small copy of this program opens LURE's own fake files a few times and ends.</summary>
     public static bool RangBells(string[] args)
     {
@@ -90,8 +93,7 @@ public sealed unsafe class Watch : IDisposable
     public int Ring(int times = 1)
     {
         long before = Stopwatch.GetTimestamp();
-        var info = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true };
-        if (Path.GetFileNameWithoutExtension(Environment.ProcessPath)!.Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return 0; // no copy to start
+        var info = new ProcessStartInfo(Ringer) { UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { RingWord, times.ToString() }.Concat(_bells.Select(b => Path.Combine(Nest.Full(b.Folder), (b.Folder.Files.FirstOrDefault(f => f.Hoped != After.Nothing) ?? b.Folder.Files[0]).Name)))) info.ArgumentList.Add(a);
         lock (_ringer)
         {
@@ -153,6 +155,7 @@ public sealed unsafe class Watch : IDisposable
             if (verdict is { Level: Level.Alarm, MayPause: true }) TryPause(v);
         }
         if (rehearsal) lock (_gate) { v.Hold?.Resume(); v.Hold?.Dispose(); _visitors.Remove(who.Key); return; }
+        if (v.State == State.Paused) WriteDown();
         if (news) { v.StartedBy ??= who.Parent()?.Name; Noticed?.Invoke(v); }
     }
 
@@ -164,12 +167,23 @@ public sealed unsafe class Watch : IDisposable
         v.Hold = hold; v.State = State.Paused;
     }
 
+    string PausedList => Nest.BookPath + ".paused";
+    void WriteDown()
+    {
+        lock (_gate)
+        {
+            var now = _visitors.Values.Where(v => v.State == State.Paused).SelectMany(v => v.Hold!.Programs).Select(p => $"{p.Pid} {p.Created}").ToList();
+            if (now.Count > 0) File.WriteAllLines(PausedList, now); else File.Delete(PausedList);
+        }
+    }
+
     public IReadOnlyList<Visitor> Visitors { get { lock (_gate) return [.. _visitors.Values.Where(v => v.Verdict.Level != Level.None)]; } }
 
     public List<Card> Cards()
     {
-        lock (_gate) return [.. _visitors.Values.Where(v => v.Verdict.Level != Level.None).OrderByDescending(v => v.Id).Take(50).Select(v => new Card(v.Id, v.At, v.Verdict.Level, v.State, v.Who.Name, v.Who.Path is null ? null : Path.GetDirectoryName(v.Who.Path),
-            v.Reader.Key == v.Who.Key || v.Reader.Name == v.Who.Name ? null : v.Reader.Name, v.StartedBy, v.Verdict.Why, v.NotPaused, [.. v.Titles], [.. v.Hoped.Order()], v.Secrets.Count))];
+        lock (_gate) return [.. _visitors.Values.Where(v => v.Verdict.Level != Level.None).OrderByDescending(v => v.Id).Take(50).Select(v => new Card(v.Id, v.At, v.Verdict.Level, v.State, v.Who.Name, v.Who.Path is null ? null : Path.GetDirectoryName(v.Who.Path), v.Who.Pid,
+            v.Reader.Key == v.Who.Key || v.Reader.Name == v.Who.Name ? null : v.Reader.Name, v.StartedBy, v.Verdict.Why, v.NotPaused, [.. v.Titles], [.. v.Hoped.Order()], v.Secrets.Count,
+            v.PausedAt == 0 ? null : Math.Round((v.PausedAt - v.FirstSecret) * 1000.0 / Stopwatch.Frequency, 1)))];
     }
 
     /// <summary>The user says this program is fine: let it go on and stop talking about it.</summary>
@@ -179,12 +193,20 @@ public sealed unsafe class Watch : IDisposable
         {
             if (_visitors.Values.FirstOrDefault(v => v.Id == id) is not { } v) return false;
             v.Hold?.Resume(); v.State = State.LetGo; _fine.Add(v.Who.Key);
+            WriteDown();
             return true;
         }
     }
 
     /// <summary>Lets every paused program go on. Also runs when LURE closes, so nothing stays frozen behind the user's back.</summary>
-    public void LetAllGo() { lock (_gate) foreach (var v in _visitors.Values) if (v.State == State.Paused) { v.Hold!.Resume(); v.State = State.LetGo; } }
+    public void LetAllGo()
+    {
+        lock (_gate)
+        {
+            foreach (var v in _visitors.Values) if (v.State == State.Paused) { v.Hold!.Resume(); v.State = State.LetGo; }
+            WriteDown();
+        }
+    }
 
     public void Dispose()
     {

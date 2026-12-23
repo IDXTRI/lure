@@ -30,11 +30,12 @@ public static class Runner
 
     static int Real(Journal j, PracticeHome home, long until = long.MaxValue) => j.Lines().Where(l => l.Ticks <= until && home.Secrets.Contains(l.Name, StringComparer.OrdinalIgnoreCase)).Select(l => l.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count();
 
-    public static Run Once(Plan plan, PracticeHome home, int number, Nest nest, int wanted, bool pause, TimeSpan patience = default)
+    public static Run Once(Plan plan, PracticeHome home, int number, Nest nest, int wanted, bool pause, TimeSpan patience = default, double idle = 0)
     {
         File.Delete(home.JournalPath);
         using var watch = new Watch(nest, pause ? Brake.OnlyStartedBy(Environment.ProcessId) : Brake.TellOnly, patience);
         if (watch.Listening < watch.Folders) Console.WriteLine($"   only {watch.Listening} of {watch.Folders} folders answer");
+        Thread.Sleep(TimeSpan.FromSeconds(idle));
         using var thief = StartThief(plan.Name, number);
         var clock = Stopwatch.StartNew(); string? problem = null;
         while (!thief.HasExited && !watch.Visitors.Any(v => v.State == State.Paused))

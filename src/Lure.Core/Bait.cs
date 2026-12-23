@@ -106,7 +106,7 @@ public static class Baits
         try
         {
             if (sqlite3_open16(tmp, out nint db) != 0) throw new IOException("Could not make a fake database.");
-            var sql = new StringBuilder("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; BEGIN; ").Append(create).Append(';');
+            var sql = new StringBuilder("PRAGMA encoding='UTF-8'; PRAGMA page_size=4096; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; BEGIN; ").Append(create).Append(';');
             for (int i = 1; i <= rows; i++) sql.AppendFormat(insert, i).Append(';');
             int rc = sqlite3_exec(db, [.. Text(sql.Append("COMMIT;").ToString()), 0], 0, 0, 0);
             sqlite3_close(db);

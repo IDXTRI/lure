@@ -31,7 +31,7 @@ public static class Judge
         switch (f.Kind)
         {
             case Kind.Security: return new(Level.Quiet, false, "It is your antivirus. Windows runs it in a protected mode that other programs cannot get.");
-            case Kind.Service: return new(Level.Quiet, false, "It is a background service of this PC, such as search or backup.");
+            case Kind.Service: return new(Level.Quiet, false, "It is Windows itself or a background service, such as search or backup.");
             case Kind.Explorer: return new(Level.Quiet, false, "It is the Windows desktop: somebody was looking through folders.");
             case Kind.Unknown: return new(Level.Ask, false, "It ended before LURE could look at it.");
         }

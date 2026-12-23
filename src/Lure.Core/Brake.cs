@@ -55,6 +55,24 @@ public sealed class Brake(Func<Who, bool> mayPause)
         return (new Paused(held), null);
     }
 
+    /// <summary>
+    /// If LURE itself is closed by force, a paused program would stay frozen. So LURE writes down what it paused,
+    /// and lets it go the next time it starts. Pid and start time must both fit, so it can never be another program.
+    /// </summary>
+    public static int LetGoFrom(string list)
+    {
+        if (!File.Exists(list)) return 0;
+        int n = 0;
+        foreach (var line in File.ReadAllLines(list))
+        {
+            if (line.Split(' ') is not [var pid, var created] || !int.TryParse(pid, out int id) || !long.TryParse(created, out long at)) continue;
+            using var h = Native.OpenProcess(Native.ProcessSuspendResume | Native.ProcessQueryLimited, false, id);
+            if (!h.IsInvalid && Native.CreatedAt(h) == at && Native.NtResumeProcess(h) == 0) n++;
+        }
+        File.Delete(list);
+        return n;
+    }
+
     static SafeProcessHandle? Stop(Who w)
     {
         var h = Native.OpenProcess(Native.ProcessSuspendResume | Native.ProcessQueryLimited, false, w.Pid);

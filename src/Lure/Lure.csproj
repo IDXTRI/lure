@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>lure</AssemblyName><RootNamespace>Lure.App</RootNamespace></PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="page.html" LogicalName="page.html" />
+    <ProjectReference Include="..\Lure.Core\Lure.Core.csproj" />
+    <ProjectReference Include="..\Lure.Practice\Lure.Practice.csproj" />
+  </ItemGroup>
+</Project>

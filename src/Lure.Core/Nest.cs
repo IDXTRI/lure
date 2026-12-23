@@ -20,20 +20,22 @@ public sealed class Nest
     readonly Book _book; readonly string _path;
     Nest(Book b, string path) { _book = b; _path = path; }
     public string Home => _book.Home;
+    public string BookPath => _path;
     public IReadOnlyList<Placed> Folders => _book.Folders;
     public string Full(Placed p) => Path.Combine(Home, p.Folder);
 
     /// <summary>What would be placed in this home folder, without doing it.</summary>
-    public static List<BaitFolder> Plan(string home) => [.. Baits.All.Where(b =>
+    /// <param name="practice">A practice home does not depend on what is installed on this PC, so that measurements are the same everywhere.</param>
+    public static List<BaitFolder> Plan(string home, bool practice = false) => [.. Baits.All.Where(b =>
         (b.Needs is null || Directory.Exists(Path.Combine(home, b.Needs)))
         && !Path.Exists(Path.Combine(home, b.Folder))
-        && !b.Unless.Any(u => Path.Exists(Path.Combine(home, Environment.ExpandEnvironmentVariables(u)))))];
+        && !b.Unless.Any(u => !(practice && u.StartsWith('%')) && Path.Exists(Path.Combine(home, Environment.ExpandEnvironmentVariables(u)))))];
 
-    public static Nest Place(string home, string book)
+    public static Nest Place(string home, string book, bool practice = false)
     {
         if (File.Exists(book)) throw new RefusedException("There are fake files already. Take those away first.");
         home = Native.RealFolder(home) ?? throw new RefusedException($"There is no folder at {home}.");
-        var plan = Plan(home);
+        var plan = Plan(home, practice);
         var made = plan.Select(f => (Folder: f, Files: f.Files.Select(b => (Bait: b, Bytes: b.Make())).ToList())).ToList();
         var parents = new List<string>();
         foreach (var f in plan)
@@ -90,7 +92,7 @@ public sealed class Nest
                 if (!File.Exists(path)) continue;
                 if (Hash(File.ReadAllBytes(path)) == f.Sha256) File.Delete(path); else left.Add(path);
             }
-            foreach (var sub in p.Files.Select(f => Path.GetDirectoryName(f.Name)!).Where(s => s != "").Distinct()) DropIfEmpty(Path.Combine(dir, sub));
+            foreach (var sub in p.Files.SelectMany(f => Above(f.Name)).Distinct().OrderByDescending(s => s.Length)) DropIfEmpty(Path.Combine(dir, sub));
             DropIfEmpty(dir);
         }
         foreach (var d in _book.Parents.OrderByDescending(d => d.Length)) DropIfEmpty(Path.Combine(Home, d));
@@ -98,6 +100,7 @@ public sealed class Nest
         return left;
     }
 
+    static IEnumerable<string> Above(string file) { for (var d = Path.GetDirectoryName(file); !string.IsNullOrEmpty(d); d = Path.GetDirectoryName(d)) yield return d; }
     static void DropIfEmpty(string dir) { try { Directory.Delete(dir, false); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     static string Hash(byte[] b) => Convert.ToHexString(SHA256.HashData(b));
 }
