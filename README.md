@@ -12,39 +12,55 @@ It is a normal Windows program: no driver, no admin rights, no service. It does 
 
 ## What it does, measured
 
-A harmless practice thief reads made-up secrets in a made-up home folder, in seven different ways, 20 times each. Other programs kept the PC's processor 73 to 100% busy whenever the load was checked.
+A harmless practice thief reads made-up secrets in a made-up home folder, in seven different ways, 20 times each. Two busy programs ran beside it, and the processor was 69 to 92% busy.
 
 | How the thief goes about it | Paused | Real files it reached first | Fake file opened, to paused | Unguarded, it is done in |
 |---|---|---|---|---|
-| Down a list, one file at a time | 20 of 20 | 0 (0 to 2) of 21 | 0.1 ms (0.1 to 0.7) | 13 ms |
-| The same list from the other end | 20 of 20 | 1 (1 to 5) of 15 | 0.1 ms (0.1 to 1.4) | 8 ms |
-| Searches by name, random order | 20 of 20 | 0 (0 to 7) of 15 | 0.1 ms (0.1 to 1.9) | 29 ms |
-| Searches by name, eight threads | 20 of 20 | 0 (0 to 3) of 15 | 0.1 ms (0.1 to 1.8) | 32 ms |
-| One file every 150 ms | 20 of 20 | 0 (0 to 0) of 9 | 0.1 ms (0.1 to 1.8) | 1.5 s |
-| Skips links and files that are only online | 20 of 20 | 0 (0 to 3) of 9 | 0.1 ms (0.1 to 1.9) | 6 ms |
-| Lets `cmd.exe` read each file for it | 20 of 20 | 0 (0 to 0) of 6 | 0.1 ms (0.1 to 2.1) | 544 ms |
+| Down a list, one file at a time | 20 of 20 | 0 (0 to 2) of 21 | 0.1 ms (0.1 to 0.8) | 9 ms |
+| The same list from the other end | 20 of 20 | 1 (1 to 3) of 15 | 0.1 ms (0.1 to 0.2) | 8 ms |
+| Searches by name, random order | 20 of 20 | 0 (0 to 6) of 15 | 0.1 ms (0.1 to 0.9) | 35 ms |
+| Searches by name, eight threads | 20 of 20 | 0 (0 to 6) of 15 | 0.2 ms (0.1 to 1.9) | 38 ms |
+| One file every 150 ms | 20 of 20 | 0 (0 to 0) of 9 | 0.1 ms (0.1 to 1.7) | 1.4 s |
+| Skips links and files that are only online | 20 of 20 | 0 (0 to 2) of 9 | 0.1 ms (0.1 to 0.2) | 6 ms |
+| Lets `cmd.exe` read each file for it | 20 of 20 | 0 (0 to 0) of 6 | 0.1 ms (0.1 to 1.8) | 285 ms |
 
 Middle value first, lowest and highest in brackets. "Real files" are made-up files standing where real ones would be, counted from the thief's own notes. The time starts when Windows tells LURE about the opening. In all 140 runs the thief itself was named, also when it used `cmd.exe`, and no other program was accused.
 
-If LURE may only tell and not pause, it is just as quick to know (20 of 20), but the thief finishes: it needs 7 to 9 ms for everything.
+If LURE may only tell and not pause, it is just as quick to know (20 of 20), but the thief finishes: it needs 8 to 10 ms for everything.
 
-Run it yourself: `lure-bench thieves --runs 20`, with `--tell` for telling only. It is in `src\Lure.Bench\bin\Release\net10.0-windows`. Raw results are in [docs/results](docs/results).
+**Ordinary work: 0 false alarms in 200 jobs, nothing paused.** 30 of them led to a question.
+
+| Job on the whole practice home | Runs | Alarms | "Was this you?" |
+|---|---|---|---|
+| Zip it (Windows `tar`) | 10 | 0 | 0 |
+| Copy it (`robocopy`, `xcopy`) | 20 | 0 | 0 |
+| Copy it with 16 threads (`robocopy /MT:16`) | 100 | 0 | 0 |
+| Search all files (`findstr`, `grep`) | 20 | 0 | 0 |
+| List all files | 10 | 0 | 0 |
+| Search and copy only Documents | 10 | 0 | 0 |
+| Zip or checksum everything with a PowerShell script | 20 | 0 | 20 |
+| Copy only the `.ssh` folder | 10 | 0 | 10 |
+
+The questions are on purpose. A script can do anything, and copying only `.ssh` is what a thief does too.
+
+Run it yourself: `lure-bench thieves --runs 20 --busy`, with `--tell` for telling only, and `lure-bench ordinary --runs 10`. It is in `src\Lure.Bench\bin\Release\net10.0-windows`. Raw results are in [docs/results](docs/results). Two series ran side by side.
 
 ### Read these numbers with care
 
-- **All seven thieves were known while LURE was being built.** There is no test yet with thieves that were kept aside. The practice thief can take new ones from `src/Lure.Practice/plans/aside.json`, which is empty.
-- **False alarms in ordinary work are not measured yet**: zipping, searching, copying and backups. The rules for them have tests, and a `find.exe` that happened to walk through the practice folder was explained correctly, but that is not a measurement.
+- **All seven thieves were known while LURE was being built**, and so were the ordinary jobs. Both sets found faults that were then fixed. There is no test yet with thieves that were kept aside. The practice thief can take new ones from `src/Lure.Practice/plans/aside.json`, which is empty.
+- **The ordinary jobs are tools that come with Windows and Git.** Backup programs, cloud drives and other antivirus products were not tried.
 - It has never met real malware, and never will in this project.
 
 ## What it misses
 
 - **A thief that reads one exact real file.** If it knows the file and wants nothing else, it meets no fake. There is a test that shows this.
-- **Files read before the first fake one.** LURE reacts, it does not prevent. How many depends on the order the thief happens to use: up to 7 of 15 above.
+- **Files read before the first fake one.** LURE reacts, it does not prevent. How many depends on the order the thief happens to use: up to 6 of 15 above. Once, in a test on a busy PC, a thief had read its whole short list before it was paused.
 - **Programs running as administrator.** A normal program may not pause them. Not tested.
 - **Installed programs.** Anything in a folder that only an administrator can change is reported, but not paused.
 - **A thief that reads ordinary files first.** That is what a backup or a zip does, so LURE only asks you about it, or stays calm if the program is installed or signed.
 - **Malware that hides inside a part of Windows**, that knows LURE, or that closes it. LURE does not protect itself.
-- **Possible false alarm:** a backup of only one private folder, such as `.ssh`, looks like a thief. So does a browser that imports passwords.
+- **Possible false alarm:** a backup program that takes only one private folder, or a browser that imports passwords, looks like a thief.
+- **A thief that hides behind a copy tool.** If a program starts `robocopy` and is gone before LURE can see it, LURE only asks.
 - **If LURE is ended by force while a program is paused**, that program stays paused until LURE is started again.
 - **What was sent before the pause is gone.** That is why the advice starts with the network cable.
 

@@ -45,7 +45,7 @@ A name alone counts for nothing. Malware likes to call itself `svchost.exe`.
 
 ## Picking or going through everything?
 
-Three of the fake folders hold nothing of value. They are named so that they come early in an alphabetical walk. A backup, a search or a zip opens them. A thief has no reason to.
+Five of the fake folders hold nothing of value. They are named so that they come first in an alphabetical walk, from either end: some programs, such as the zip tool of Windows, go from the last folder to the first. A backup, a search or a zip opens them. A thief has no reason to.
 
 | Opened | Verdict | Pause? |
 |---|---|---|
@@ -54,8 +54,11 @@ Three of the fake folders hold nothing of value. They are named so that they com
 | Two or more ordinary files first, then secrets, by an installed or signed program | Quiet | no |
 | The same by an unknown program or a script | Asks: was this you? | no |
 | Secrets, by another part of Windows such as Notepad | Asks | no |
+| Secrets, by a plain copy, zip or search tool with no other program behind it | Asks | no |
 | Secrets, by an installed program | Alarm | no |
 | Secrets, by anything else | Alarm | yes, if the user allowed it |
+
+Copy tools with many threads open files at the same moment, so a secret can come first by chance. A plain file tool therefore gets a second look a quarter of a second later. If another program started the tool, that program is responsible and is judged at once.
 
 ## Pausing
 
@@ -69,7 +72,7 @@ LURE refuses to pause itself, anything above itself, and anything that belongs t
 |---|---|
 | A second profile beside Chrome, Edge and Firefox, and `.ssh\backup` | Only if you have that program |
 | Brave, Electrum, FileZilla, `.aws` | Only if you do not have it |
-| Three ordinary folders | Always |
+| Five ordinary folders | Always |
 
 LURE writes a list of what it will make before it makes it. Removing compares each file with that list and leaves alone what has changed.
 

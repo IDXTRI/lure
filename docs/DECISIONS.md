@@ -33,8 +33,18 @@ So the files are complete and LURE is quick instead.
 ## 2026-12-23 and 24: not done, and why
 
 - **No thieves kept aside.** The plan was to have some written by somebody who does not know the design. A safety filter stopped the helper that was to write them. Claude did not write them itself, as the notice asked. `plans/aside.json` is empty and waits for them.
-- **Ordinary work not measured.** The approval system of the coding tool stopped that command, so it was not run.
-- **No extra load for the busy test,** for the same reason. The PC was busy with other programs anyway: 73 to 100% each time the load was read, before and after the runs. Two series ran side by side.
+
+## 2026-12-24: what ordinary work found
+
+The first run was stopped by the approval system of the coding tool and done after approval. It was worth waiting for:
+
+- **The zip tool of Windows was accused and paused.** It walks from the last folder to the first, and the ordinary folders stood only at the front. Now they stand at both ends.
+- **`robocopy` with 16 threads was paused in 2 of 5 runs.** One run had looked fine. A second look after 50 ms made it rare, 250 ms rarer: 2 of 365 development runs. Why those two happened is not known. So the rule changed too: a plain copy tool with nobody behind it is asked about, never paused.
+- **A program stayed frozen after "let it go on".** Seen once in 50 runs. Visitor numbers were set back after the rehearsal at the start, so Windows and `robocopy` could share a number, and the wrong one was let go. The most serious fault so far: pausing must always be reversible.
+- **The test hid alarms for a moment.** It stopped listening 200 ms after a job, but the second look takes 250 ms. It was noticed because copying only `.ssh` suddenly gave no alarm. Those numbers were thrown away.
+- **A test of the pause failed now and then.** It expected the thief to have files left to read. On a busy PC it sometimes had none.
+
+All numbers in the README were measured again after these changes.
 
 ## 2026-12-23: smaller choices
 
